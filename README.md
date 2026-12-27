@@ -1,7 +1,18 @@
-# Бот онлайн-записи
-1. Создайте бота в @BotFather, узнайте свой Telegram ID (@userinfobot).
-2. `cp .env.example .env`, заполните. WEBAPP_URL — публичный HTTPS-адрес, проксирующий порт 8080.
-3. `docker compose up -d --build`
-4. Напишите боту /start, затем добавьте услуги и настройки в приложении.
+# Telegram booking bot
 
-Один мастер и один бизнес на развёртывание. Без Docker: задайте переменные и DATABASE_URL, запустите `python bot.py`.
+[![Deploy on CMO Studio](https://studio.cmopartners.co/deploy-button.svg)](https://studio.cmopartners.co/deploy?repo=https%3A%2F%2Fgithub.com%2FNikitakomendant%2Fsmallbusinessregisterbot)
+
+Online booking for any service business: a Telegram bot with a Mini App. The interface is in Russian.
+
+- Clients pick services and a free slot, reschedule, cancel and get reminders.
+- The owner confirms requests, manages the calendar, services, hours and clients, and sees revenue.
+
+## Setup (5 minutes)
+1. Create a bot with @BotFather and get your numeric ID from @userinfobot.
+2. Click Deploy and set `BOT_TOKEN` and `ADMIN_ID`.
+3. Send `/start` to the bot, open the app, add services and set your hours.
+
+## Run elsewhere
+Copy `.env.example` to `.env`, set `PUBLIC_URL` to an HTTPS address that proxies port 8080, then run `docker compose up -d --build`.
+
+One business and one owner per deployment.

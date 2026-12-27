@@ -6,9 +6,11 @@ import asyncpg
 from aiohttp import web
 from aiogram import Bot, Dispatcher, F
 from aiogram.filters import CommandStart
+from aiogram.webhook.aiohttp_server import SimpleRequestHandler
 from aiogram.types import InlineKeyboardMarkup as KB, InlineKeyboardButton as Btn, WebAppInfo
 
-TOKEN, ADMIN, URL = os.environ["BOT_TOKEN"], int(os.environ["ADMIN_ID"]), os.environ["WEBAPP_URL"]
+TOKEN, ADMIN, URL = os.environ["BOT_TOKEN"], int(os.environ["ADMIN_ID"]), (os.getenv("PUBLIC_URL") or os.environ["STUDIO_URL"]).rstrip("/")
+SECRET = hashlib.sha256(TOKEN.encode()).hexdigest()
 bot, dp, db = Bot(TOKEN), Dispatcher(), None
 BUSY = ("pending", "confirmed", "proposed")
 DEFAULT = {"name": "Мой бизнес", "description": "Онлайн-запись", "logo": "", "accent": "#2f6f5e", "currency": "₴",
@@ -216,10 +218,12 @@ async def main():
     app = web.Application(middlewares=[errors])
     app.router.add_post("/api/{op}", api)
     app.router.add_get("/", lambda r: web.FileResponse("index.html"))
+    SimpleRequestHandler(dp, bot, secret_token=SECRET).register(app, path="/tg")
     runner = web.AppRunner(app); await runner.setup()
     await web.TCPSite(runner, "0.0.0.0", int(os.getenv("PORT", 8080))).start()
     task = asyncio.create_task(reminders())
-    await dp.start_polling(bot)
+    await bot.set_webhook(f"{URL}/tg", secret_token=SECRET)
+    await asyncio.Event().wait()
 
 logging.basicConfig(level=logging.INFO)
 asyncio.run(main())

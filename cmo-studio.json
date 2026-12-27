@@ -1,0 +1,34 @@
+{
+  "name": "Telegram booking bot",
+  "description": "Online booking for any service business: a Telegram bot with a Mini App for clients and the owner.",
+  "runtime": "docker",
+  "port": 8080,
+  "size": "small",
+  "database": true,
+  "mail": false,
+  "category": "Business apps",
+  "author": "",
+  "screenshot": "",
+  "demo": "",
+  "env": [
+    {
+      "name": "BOT_TOKEN",
+      "description": "Token of your bot from @BotFather.",
+      "secret": true
+    },
+    {
+      "name": "ADMIN_ID",
+      "description": "Your numeric Telegram ID (ask @userinfobot). This account gets the owner panel.",
+      "secret": false
+    },
+    {
+      "name": "PUBLIC_URL",
+      "description": "Optional. Your own HTTPS address. Empty: the project's address.",
+      "secret": false
+    }
+  ],
+  "asks": [
+    "Change the default business name and working hours",
+    "Translate the bot to Ukrainian"
+  ]
+}
