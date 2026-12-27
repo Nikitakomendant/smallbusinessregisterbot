@@ -9,7 +9,15 @@ from aiogram.filters import CommandStart
 from aiogram.webhook.aiohttp_server import SimpleRequestHandler
 from aiogram.types import InlineKeyboardMarkup as KB, InlineKeyboardButton as Btn, WebAppInfo
 
-TOKEN, ADMIN, URL = os.environ["BOT_TOKEN"], int(os.getenv("ADMIN_ID") or 0), (os.getenv("PUBLIC_URL") or os.environ["STUDIO_URL"]).rstrip("/")
+def need(name):
+    v = (os.getenv(name) or "").strip()
+    if not v:
+        raise SystemExit(f"Missing environment variable {name}. Set it in the project settings and redeploy.")
+    return v
+
+_host = os.getenv("WEBSITE_HOSTNAME")
+TOKEN, ADMIN = need("BOT_TOKEN"), int(os.getenv("ADMIN_ID") or 0)
+URL = ((os.getenv("PUBLIC_URL") or os.getenv("STUDIO_URL") or (f"https://{_host}" if _host else "")).strip() or need("PUBLIC_URL")).rstrip("/")
 SECRET = hashlib.sha256(TOKEN.encode()).hexdigest()
 bot, dp, db = Bot(TOKEN), Dispatcher(), None
 BUSY = ("pending", "confirmed", "proposed")
@@ -219,19 +227,26 @@ async def reminders():
 
 async def main():
     global db, ADMIN
+    logging.basicConfig(level=logging.INFO)
+    need("DATABASE_URL")
+    app = web.Application(middlewares=[errors])
+    app.router.add_post("/api/{op}", api)
+    app.router.add_get("/", lambda r: web.FileResponse("index.html"))
+    app.router.add_get("/health", lambda r: web.Response(text="ok"))
+    SimpleRequestHandler(dp, bot, secret_token=SECRET).register(app, path="/tg")
+    runner = web.AppRunner(app); await runner.setup()
+    await web.TCPSite(runner, "0.0.0.0", int(os.getenv("PORT", 8080))).start()  # port first: health checks pass early
+    logging.info("Listening on port %s, public URL %s", os.getenv("PORT", 8080), URL)
     db = await asyncpg.create_pool(os.environ["DATABASE_URL"])
     await db.execute(open("schema.sql").read())
     await db.execute("insert into settings(data) values($1) on conflict do nothing", json.dumps(DEFAULT))
     ADMIN = ADMIN or await db.fetchval("select tg from owner") or 0
-    app = web.Application(middlewares=[errors])
-    app.router.add_post("/api/{op}", api)
-    app.router.add_get("/", lambda r: web.FileResponse("index.html"))
-    SimpleRequestHandler(dp, bot, secret_token=SECRET).register(app, path="/tg")
-    runner = web.AppRunner(app); await runner.setup()
-    await web.TCPSite(runner, "0.0.0.0", int(os.getenv("PORT", 8080))).start()
     task = asyncio.create_task(reminders())
-    await bot.set_webhook(f"{URL}/tg", secret_token=SECRET)
+    try:
+        await bot.set_webhook(f"{URL}/tg", secret_token=SECRET)
+        logging.info("Webhook set: %s/tg", URL)
+    except Exception:
+        logging.exception("set_webhook failed: check BOT_TOKEN and that the public URL is reachable over HTTPS")
     await asyncio.Event().wait()
 
-logging.basicConfig(level=logging.INFO)
 asyncio.run(main())
