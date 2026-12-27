@@ -7,6 +7,13 @@ Online booking for any service business: a Telegram bot with a Mini App. The int
 - Clients pick services and a free slot, reschedule, cancel and get reminders.
 - The owner confirms requests, manages the calendar, services, hours and clients, and sees revenue.
 
+![Screenshot](screenshot.png)
+
+## Variables
+- `BOT_TOKEN` (required): token from @BotFather.
+- `ADMIN_ID` (required): your numeric Telegram ID.
+- `PUBLIC_URL` (optional): your own HTTPS address.
+
 ## Setup (5 minutes)
 1. Create a bot with @BotFather and get your numeric ID from @userinfobot.
 2. Click Deploy and set `BOT_TOKEN` and `ADMIN_ID`.
