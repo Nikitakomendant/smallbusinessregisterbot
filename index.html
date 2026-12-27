@@ -1,0 +1,65 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{--bg:var(--tg-theme-bg-color,#fff);--fg:var(--tg-theme-text-color,#17201d);--soft:var(--tg-theme-secondary-bg-color,#eef2f0);--a:#2f6f5e}
+body{margin:0;padding:16px;background:var(--bg);color:var(--fg);font:16px/1.45 system-ui}
+button,input{font:inherit;color:inherit;border:0;border-radius:8px;padding:10px;background:var(--soft);max-width:100%;box-sizing:border-box}
+button.on,button.go{background:var(--a);color:#fff}button:disabled{opacity:.3}input{width:100%}
+nav{display:flex;gap:6px;overflow-x:auto;margin:12px 0}.g{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.g button{padding:10px 0}
+.row{padding:12px 0;border-bottom:1px solid var(--soft)}.row button{margin:6px 4px 0 0}img{height:56px;border-radius:12px}
+</style><body><header></header><nav></nav><main></main>
+<script>
+const tg=Telegram.WebApp;tg.ready();tg.expand();
+let S,A,tab='book',sel=new Set,month=new Date,day,times=[],edit=null,view='day',cur=new Date,who='';
+const $=s=>document.querySelector(s),e=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
+const iso=d=>d.toLocaleDateString('sv'),fmt=(s,o={day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})=>new Date(s).toLocaleString('ru',{...o,timeZone:S.cfg.tz});
+const local=s=>new Date(s).toLocaleDateString('sv',{timeZone:S.cfg.tz});
+const btn=(label,code,cls='')=>`<button class="${cls}" onclick="${e(code)}">${label}</button>`;
+const ST={pending:'ждёт подтверждения',confirmed:'подтверждена',proposed:'предложено другое время',rejected:'отклонена',cancelled:'отменена',expired:'не подтверждена вовремя'};
+async function api(op,p={}){const r=await fetch('/api/'+op,{method:'POST',headers:{'X-Init-Data':tg.initData},body:JSON.stringify(p)});if(!r.ok){const t=await r.text();tg.showAlert(t);throw t}return r.json()}
+async function load(){S=await api('init');if(S.admin)A=await api('admin');document.documentElement.style.setProperty('--a',S.cfg.accent);draw()}
+function card(b){const live=['pending','confirmed','proposed'].includes(b.status),adm=tab!='mine',x=(l,a)=>btn(l,`act(${b.id},'${a}')`);
+return `<div class="row"><b>${fmt(b.starts)}</b> ${e(b.title)}<br>${adm?e(b.name)+(b.username?' @'+e(b.username):'')+', ':''}${+b.price} ${e(S.cfg.currency)}, ${ST[b.status]}<br>${live?
+(adm&&b.status=='pending'?x('Подтвердить','confirm')+x('Отклонить','reject'):'')+(!adm&&b.status=='proposed'?x('Принять','accept')+x('Отказаться','decline'):'')+(adm&&b.client_id?btn('Предложить время',`move(${b.id},'propose')`):'')+btn('Перенести',`move(${b.id},'move')`)+x('Отменить','cancel')+(b.client_id&&S.cfg.remind_on!==false?btn('Напоминание: '+(b.remind?'вкл':'выкл'),`save('remind',{id:${b.id}})`):''):''}</div>`}
+function calendar(){const y=month.getFullYear(),m=month.getMonth(),n=new Date(y,m+1,0).getDate();let h='<i></i>'.repeat((new Date(y,m,1).getDay()+6)%7);
+for(let i=1;i<=n;i++){const d=new Date(y,m,i),k=iso(d),off=k<local(new Date)||!S.cfg.hours[(d.getDay()+6)%7].length;h+=`<button ${off?'disabled':''} class="${k==day?'on':''}" onclick="pickDay('${k}')">${i}</button>`}
+return `<p>${btn('‹','shift(-1)')} ${month.toLocaleString('ru',{month:'long',year:'numeric'})} ${btn('›','shift(1)')}</p><div class="g">${h}</div><p>${day?times.map(t=>btn(fmt(t,{hour:'2-digit',minute:'2-digit'}),`book('${t}')`)).join(' ')||'Свободного времени нет. Выберите другой день.':''}</p>`}
+function draw(){const c=S.cfg;$('header').innerHTML=`${c.logo?`<img src="${e(c.logo)}" alt="">`:''}<h2>${e(c.name)}</h2><div>${e(c.description)}</div>`;
+const tabs={book:'Записаться',mine:'Мои записи',...(S.admin?{plan:'Расписание',req:'Заявки',cli:'Клиенты',srv:'Услуги',set:'Настройки',stat:'Статистика'}:{})};
+$('nav').innerHTML=Object.entries(tabs).map(([k,v])=>btn(v,`go('${k}')`,k==tab?'on':'')).join('');let h='';
+if(tab=='book'){const s=S.services.filter(x=>sel.has(x.id));
+h=(edit?'<p>Выберите новое время</p>':S.services.map(x=>`<div class="row">${btn(sel.has(x.id)?'✓':'+',`toggle(${x.id})`,sel.has(x.id)?'on':'')} ${e(x.title)}, ${x.minutes} мин, ${+x.price} ${e(c.currency)}</div>`).join('')+`<p>Итого: ${s.reduce((a,x)=>a+x.minutes,0)} мин, ${s.reduce((a,x)=>a+ +x.price,0)} ${e(c.currency)}</p>`+(S.admin?'<input value="'+e(who)+'" oninput="who=this.value" placeholder="Имя клиента для ручной записи">':''))+(edit||s.length?calendar():'')}
+if(tab=='mine')h=S.mine.map(card).join('')||'Предстоящих записей нет';
+if(tab=='req')h=A.bookings.filter(b=>b.status=='pending').map(card).join('')||'Новых заявок нет';
+if(tab=='plan'){h=plan()
++'<h3>Блокировка времени</h3><input id="bf" type="datetime-local"><input id="bt" type="datetime-local">'+btn('Заблокировать',"save('block',{from:$('#bf').value,to:$('#bt').value})",'go')+A.blocks.map(b=>`<div class="row">${fmt(b.starts)} – ${fmt(b.ends)} ${btn('Убрать',`save('block',{id:${b.id}})`)}</div>`).join('')}
+if(tab=='cli')h=A.clients.map(k=>`<details class="row"><summary>${e(k.name)} ${k.username?'@'+e(k.username):''}, визитов: ${k.visits}</summary>${A.bookings.filter(b=>String(b.client_id??b.name)==k.k).map(b=>new Date(b.ends)>new Date?card(b):`<div>${fmt(b.starts)} ${e(b.title)}, ${ST[b.status]}</div>`).join('')}</details>`).join('')||'Клиентов пока нет';
+if(tab=='srv')h=[...S.services,{title:'',price:'',minutes:''}].map(x=>`<div class="row"><input id="t${x.id||0}" value="${e(x.title)}" placeholder="Новая услуга"><input id="p${x.id||0}" type="number" value="${x.price}" placeholder="Цена"><input id="m${x.id||0}" type="number" value="${x.minutes}" placeholder="Минуты">${btn('Сохранить',`srv(${x.id||0})`,'go')}${x.id?btn('Удалить',`srv(${x.id},true)`):''}</div>`).join('');
+if(tab=='set'){const f=(k,l,v)=>`<label>${l}<input id="${k}" value="${e(v)}"></label>`;
+h=Object.entries({name:'Название',description:'Описание',logo:'Ссылка на логотип',accent:'Цвет (#hex)',currency:'Валюта',tz:'Часовой пояс',step:'Шаг слотов, мин',remind_hours:'Напоминать за, часов'}).map(([k,l])=>f(k,l,c[k])).join('')+`<p><label><input id="ron" type="checkbox" style="width:auto" ${c.remind_on!==false?'checked':''}> Напоминания клиентам включены</label></p>`+'<h3>Часы работы (пусто — выходной)</h3>'+['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map((d,i)=>f('h'+i,d,c.hours[i].map(r=>r.join('-')).join(', '))).join('')+'<h3>Тексты</h3>'+Object.entries(c.texts).map(([k,v])=>f('x'+k,'',v)).join('')+btn('Сохранить настройки','saveSet()','go')}
+if(tab=='stat'){const done=A.bookings.filter(b=>b.status=='confirmed'),m=done.filter(b=>local(b.starts).slice(0,7)==local(new Date).slice(0,7)),sum=l=>l.filter(b=>new Date(b.ends)<new Date).reduce((a,b)=>a+ +b.price,0);
+h=`<p>Всего заявок: ${A.bookings.length}<br>Подтверждённых в этом месяце: ${m.length}<br>Доход за месяц: ${sum(m)} ${e(c.currency)}<br>Доход за всё время: ${sum(done)} ${e(c.currency)}</p>`}
+$('main').innerHTML=h}
+function plan(){const a=new Date(cur);a.setHours(12);if(view=='week')a.setDate(a.getDate()-(a.getDay()+6)%7);if(view=='month')a.setDate(1);
+const n=view=='month'?new Date(a.getFullYear(),a.getMonth()+1,0).getDate():view=='week'?7:1;
+const on=k=>A.bookings.filter(b=>local(b.starts)==k&&['pending','confirmed','proposed'].includes(b.status));
+const title=view=='month'?a.toLocaleString('ru',{month:'long',year:'numeric'}):a.toLocaleDateString('ru',{day:'numeric',month:'long'});
+let h=['day','week','month'].map((v,i)=>btn(['День','Неделя','Месяц'][i],`view='${v}';draw()`,v==view?'on':'')).join(' ')+`<p>${btn('‹','step(-1)')} ${title} ${btn('›','step(1)')}</p>`;
+if(view=='day')return h+(on(iso(a)).map(card).join('')||'<p>Записей нет</p>');
+let g=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(d=>`<small>${d}</small>`).join('')+(view=='month'?'<i></i>'.repeat((a.getDay()+6)%7):'');
+for(let i=0;i<n;i++){const d=new Date(a);d.setDate(a.getDate()+i);const l=on(iso(d)),info=view=='week'?l.map(b=>fmt(b.starts,{hour:'2-digit',minute:'2-digit'})).join('<br>'):l.length||'';
+g+=btn(`${d.getDate()}<br><small>${info||'&nbsp;'}</small>`,`cur=new Date('${iso(d)}T12:00');view='day';draw()`,l.length?'on':'')}
+return h+`<div class="g">${g}</div>`}
+function step(n){if(view=='month')cur=new Date(cur.getFullYear(),cur.getMonth()+n,1,12);else cur.setDate(cur.getDate()+n*(view=='week'?7:1));draw()}
+function go(t){tab=t;edit=day=null;draw()}
+function toggle(i){sel.has(i)?sel.delete(i):sel.add(i);day=null;draw()}
+function shift(n){month=new Date(month.getFullYear(),month.getMonth()+n,1);day=null;draw()}
+async function pickDay(d){day=d;times=await api('slots',{day:d,ids:[...sel],id:edit?.id});draw()}
+function move(id,action){edit={id,action};day=null;tab='book';draw()}
+async function book(start){const name=edit?'':who,adm=S.admin&&(name||edit);if(adm){cur=new Date(start);view='day'}if(edit)await api('act',{...edit,start});else await api('book',{ids:[...sel],start,name});sel.clear();who='';edit=day=null;tab=adm?'plan':'mine';tg.showAlert('Готово');load()}
+async function act(id,action){await api('act',{id,action});load()}
+async function save(op,p){await api(op,p);load()}
+function srv(i,del){save('service',{id:i,delete:del,title:$('#t'+i).value,price:+$('#p'+i).value,minutes:+$('#m'+i).value})}
+function saveSet(){const v=k=>$('#'+k).value;save('settings',{...Object.fromEntries(['name','description','logo','accent','currency','tz'].map(k=>[k,v(k)])),step:+v('step'),remind_hours:+v('remind_hours'),remind_on:$('#ron').checked,hours:Object.fromEntries([...Array(7)].map((_,i)=>[i,v('h'+i).split(',').filter(x=>x.trim()).map(r=>r.trim().split('-'))])),texts:Object.fromEntries(Object.keys(S.cfg.texts).map(k=>[k,v('x'+k)]))})}
+load();
+</script></body></html>
