@@ -1,6 +1,6 @@
 {
   "name": "Telegram booking bot",
-  "description": "Online booking for any service business: a Telegram bot with a Mini App for clients and the owner.",
+  "description": "Online booking right inside Telegram: clients pick a service and a free time, you confirm in one tap. Paste your bot token and it runs.",
   "runtime": "python",
   "database": true,
   "mail": false,
@@ -15,11 +15,6 @@
       "secret": true
     },
     {
-      "name": "ADMIN_ID",
-      "description": "Your numeric Telegram ID (ask @userinfobot). This account gets the owner panel.",
-      "secret": false
-    },
-    {
       "name": "PUBLIC_URL",
       "description": "Optional. Your own HTTPS address. Empty: the project's address.",
       "secret": false
@@ -31,7 +26,7 @@
   ],
   "startup": "python bot.py",
   "seo": {
-    "audience_problem": "Small service businesses that take bookings in direct messages and lose clients to slow answers and double bookings.",
+    "audience_problem": "For barbers, salons, tutors, consultants and other service businesses that take bookings in chats. Replying by hand is slow and leads to double bookings and forgotten visits. Clients book inside Telegram, you confirm in one tap, and reminders go out by themselves.",
     "use_cases": [
       "A barber takes bookings in Telegram",
       "A tutor lets students pick lesson times",
@@ -42,15 +37,19 @@
       "appointment booking bot",
       "online booking for small business"
     ],
-    "limitations": "One owner and one business per deployment. The interface is in Russian."
+    "limitations": "One owner and one business per deployment. The interface is in Russian.",
+    "after_deploy": [
+      "Send /start to your bot first: that account becomes the owner.",
+      "Open the app, add your services and working hours.",
+      "Share the bot link with your clients."
+    ]
   },
   "i18n": {
     "uk": {
       "name": "Telegram-бот онлайн-запису",
-      "description": "Клієнти записуються в Telegram, а власник керує розкладом, послугами та заявками.",
+      "description": "Онлайн-запис прямо в Telegram: клієнт обирає послугу й вільний час, ви підтверджуєте в один дотик. Потрібен лише токен бота.",
       "env": {
         "BOT_TOKEN": "Токен бота від @BotFather.",
-        "ADMIN_ID": "Ваш числовий Telegram ID. Цей акаунт отримує кабінет власника.",
         "PUBLIC_URL": "Необов'язково. Ваша власна HTTPS-адреса."
       }
     }

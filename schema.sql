@@ -8,3 +8,4 @@ create table if not exists blocks(id serial primary key, starts timestamptz not 
 alter table bookings add column if not exists prev_starts timestamptz;
 alter table bookings add column if not exists prev_status text;
 alter table bookings add column if not exists remind bool not null default true;
+create table if not exists owner(id int primary key default 1 check(id=1), tg bigint not null);

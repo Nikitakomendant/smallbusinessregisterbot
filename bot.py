@@ -9,7 +9,7 @@ from aiogram.filters import CommandStart
 from aiogram.webhook.aiohttp_server import SimpleRequestHandler
 from aiogram.types import InlineKeyboardMarkup as KB, InlineKeyboardButton as Btn, WebAppInfo
 
-TOKEN, ADMIN, URL = os.environ["BOT_TOKEN"], int(os.environ["ADMIN_ID"]), (os.getenv("PUBLIC_URL") or os.environ["STUDIO_URL"]).rstrip("/")
+TOKEN, ADMIN, URL = os.environ["BOT_TOKEN"], int(os.getenv("ADMIN_ID") or 0), (os.getenv("PUBLIC_URL") or os.environ["STUDIO_URL"]).rstrip("/")
 SECRET = hashlib.sha256(TOKEN.encode()).hexdigest()
 bot, dp, db = Bot(TOKEN), Dispatcher(), None
 BUSY = ("pending", "confirmed", "proposed")
@@ -187,6 +187,13 @@ async def errors(req, handler):
 
 @dp.message(CommandStart())
 async def start(m):
+    global ADMIN
+    if not ADMIN and m.chat.type == "private":  # первый /start становится владельцем
+        await db.execute("insert into owner(tg) values($1) on conflict do nothing", m.from_user.id)
+        ADMIN = await db.fetchval("select tg from owner")
+        if ADMIN == m.from_user.id:
+            await m.answer("Вы владелец бота. Откройте приложение, добавьте услуги и часы работы.", reply_markup=app_kb())
+            return
     await m.answer((await cfg())["texts"]["welcome"], reply_markup=app_kb())
 
 @dp.callback_query(F.data.contains(":"))
@@ -211,10 +218,11 @@ async def reminders():
         await asyncio.sleep(60)
 
 async def main():
-    global db
+    global db, ADMIN
     db = await asyncpg.create_pool(os.environ["DATABASE_URL"])
     await db.execute(open("schema.sql").read())
     await db.execute("insert into settings(data) values($1) on conflict do nothing", json.dumps(DEFAULT))
+    ADMIN = ADMIN or await db.fetchval("select tg from owner") or 0
     app = web.Application(middlewares=[errors])
     app.router.add_post("/api/{op}", api)
     app.router.add_get("/", lambda r: web.FileResponse("index.html"))
