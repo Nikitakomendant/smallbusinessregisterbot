@@ -15,14 +15,25 @@
       "secret": true
     },
     {
+      "name": "ADMIN_ID",
+      "description": "Your Telegram numeric id. Only this account becomes the owner. Get it from @userinfobot.",
+      "secret": false
+    },
+    {
       "name": "PUBLIC_URL",
       "description": "Optional. Your own HTTPS address. Empty: the project's address.",
+      "secret": false
+    },
+    {
+      "name": "LANGUAGE",
+      "description": "Optional. Language of default texts and owner notifications: uk, en or ru. Default uk. Each client sees the app in their own Telegram language.",
       "secret": false
     }
   ],
   "asks": [
     "Change the default business name and working hours",
-    "Translate the bot to Ukrainian"
+    "Add a new interface language",
+    "Add a deposit or prepayment step before confirming a booking"
   ],
   "startup": "python bot.py",
   "seo": {
@@ -37,10 +48,10 @@
       "appointment booking bot",
       "online booking for small business"
     ],
-    "limitations": "One owner and one business per deployment. The interface is in Russian.",
+    "limitations": "One owner and one business per deployment. The app speaks Ukrainian, English and Russian, based on each user's Telegram language.",
     "after_deploy": [
-      "Send /start to your bot first: that account becomes the owner.",
-      "Open the app, add your services and working hours.",
+      "Put your Telegram id into ADMIN_ID (get it from @userinfobot): only that account becomes the owner.",
+      "Send /start to your bot, open the app, add your services and working hours.",
       "Share the bot link with your clients."
     ]
   },
@@ -50,7 +61,9 @@
       "description": "Онлайн-запис прямо в Telegram: клієнт обирає послугу й вільний час, ви підтверджуєте в один дотик. Потрібен лише токен бота.",
       "env": {
         "BOT_TOKEN": "Токен бота від @BotFather.",
-        "PUBLIC_URL": "Необов'язково. Ваша власна HTTPS-адреса."
+        "PUBLIC_URL": "Необов'язково. Ваша власна HTTPS-адреса.",
+        "ADMIN_ID": "Ваш числовий Telegram id. Лише цей акаунт стане власником. Дізнайтесь у @userinfobot.",
+        "LANGUAGE": "Необов'язково. Мова типових текстів і сповіщень власнику: uk, en або ru. Типово uk. Кожен клієнт бачить застосунок своєю мовою Telegram."
       }
     }
   }

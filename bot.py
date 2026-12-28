@@ -9,24 +9,65 @@ from aiogram.filters import CommandStart
 from aiogram.webhook.aiohttp_server import SimpleRequestHandler
 from aiogram.types import InlineKeyboardMarkup as KB, InlineKeyboardButton as Btn, WebAppInfo
 
-def need(name):
+def required(name):
     v = (os.getenv(name) or "").strip()
     if not v:
         raise SystemExit(f"Missing environment variable {name}. Set it in the project settings and redeploy.")
     return v
 
 _host = os.getenv("WEBSITE_HOSTNAME")
-TOKEN, ADMIN = need("BOT_TOKEN"), int(os.getenv("ADMIN_ID") or 0)
-URL = ((os.getenv("PUBLIC_URL") or os.getenv("STUDIO_URL") or (f"https://{_host}" if _host else "")).strip() or need("PUBLIC_URL")).rstrip("/")
+TOKEN, ADMIN = required("BOT_TOKEN"), int(os.getenv("ADMIN_ID") or 0)
+URL = ((os.getenv("PUBLIC_URL") or os.getenv("STUDIO_URL") or (f"https://{_host}" if _host else "")).strip() or required("PUBLIC_URL")).rstrip("/")
 SECRET = hashlib.sha256(TOKEN.encode()).hexdigest()
 bot, dp, db = Bot(TOKEN), Dispatcher(), None
 BUSY = ("pending", "confirmed", "proposed")
-DEFAULT = {"name": "Мой бизнес", "description": "Онлайн-запись", "logo": "", "accent": "#2f6f5e", "currency": "₴",
+LANGS = ("uk", "en", "ru")
+BIZ_LANG = (os.getenv("LANGUAGE") or "uk").strip().lower()[:2]
+BIZ_LANG = BIZ_LANG if BIZ_LANG in LANGS else "uk"
+
+def lang_of(code):
+    c = (code or "en").lower()[:2]
+    return c if c in LANGS else "en"
+
+TR = {  # Russian source string -> translations
+    "Открыть": {"uk": "Відкрити", "en": "Open"},
+    "Подтвердить": {"uk": "Підтвердити", "en": "Confirm"},
+    "Отклонить": {"uk": "Відхилити", "en": "Reject"},
+    "Принять": {"uk": "Прийняти", "en": "Accept"},
+    "Отказаться": {"uk": "Відмовитись", "en": "Decline"},
+    "Действие недоступно": {"uk": "Дія недоступна", "en": "Action not available"},
+    "Выберите услугу": {"uk": "Оберіть послугу", "en": "Choose a service"},
+    "Это время уже занято": {"uk": "Цей час уже зайнятий", "en": "This time is already taken"},
+    "Это время уже прошло": {"uk": "Цей час уже минув", "en": "This time has already passed"},
+    "Откройте приложение через бота": {"uk": "Відкрийте застосунок через бота", "en": "Open the app through the bot"},
+    "Клиент": {"uk": "Клієнт", "en": "Client"},
+    "Новая заявка": {"uk": "Нова заявка", "en": "New request"},
+    "Укажите название, цену от 0 и длительность больше 0": {"uk": "Вкажіть назву, ціну від 0 і тривалість більше 0", "en": "Enter a name, a price from 0 and a duration above 0"},
+    "Шаг не меньше 5 минут": {"uk": "Крок не менше 5 хвилин", "en": "Step must be at least 5 minutes"},
+    "Проверьте часы работы": {"uk": "Перевірте години роботи", "en": "Check the working hours"},
+    "Конец блокировки должен быть позже начала": {"uk": "Кінець блокування має бути пізніше за початок", "en": "The block must end after it starts"},
+    "Вы владелец бота. Откройте приложение, добавьте услуги и часы работы.": {"uk": "Ви власник бота. Відкрийте застосунок, додайте послуги та години роботи.", "en": "You are the bot owner. Open the app and add your services and working hours."},
+    "Готово": {"uk": "Готово", "en": "Done"},
+    "Проверьте введённые данные": {"uk": "Перевірте введені дані", "en": "Check the entered data"},
+}
+
+def tr(text, lang):
+    return TR.get(text, {}).get(lang, text)
+
+def req_lang(req):
+    try: return lang_of(json.loads(dict(parse_qsl(req.headers.get("X-Init-Data", ""))).get("user", "{}")).get("language_code"))
+    except Exception: return "en"
+
+TEXTS = {
+    "ru": ("Мой бизнес", "Онлайн-запись", ["Здравствуйте! Запишитесь онлайн.", "Заявка отправлена", "Запись подтверждена", "Запись отклонена", "Предлагаем другое время", "Запись отменена", "Напоминаем о визите", "Ваша запись перенесена на новое время", "Новое время не принято, запись осталась на прежнем", "Заявка не подтверждена вовремя и закрыта"]),
+    "uk": ("Мій бізнес", "Онлайн-запис", ["Вітаємо! Запишіться онлайн.", "Заявку надіслано", "Запис підтверджено", "Запис відхилено", "Пропонуємо інший час", "Запис скасовано", "Нагадуємо про візит", "Ваш запис перенесено на новий час", "Новий час не прийнято, запис залишився на попередньому", "Заявку не підтверджено вчасно, її закрито"]),
+    "en": ("My business", "Online booking", ["Hello! Book online.", "Request sent", "Booking confirmed", "Booking declined", "We suggest another time", "Booking cancelled", "Reminder about your visit", "Your booking was moved to a new time", "The new time was declined, the booking stays as before", "The request was not confirmed in time and is closed"]),
+}
+_n, _d, _t = TEXTS[BIZ_LANG]
+DEFAULT = {"name": _n, "description": _d, "logo": "", "accent": "#2f6f5e", "currency": "₴",
   "tz": "Europe/Kyiv", "step": 30, "remind_hours": 24, "remind_on": True,
   "hours": {str(d): ([["10:00", "14:00"], ["15:00", "19:00"]] if d < 5 else []) for d in range(7)},
-  "texts": {"welcome": "Здравствуйте! Запишитесь онлайн.", "pending": "Заявка отправлена", "confirmed": "Запись подтверждена",
-   "rejected": "Запись отклонена", "proposed": "Предлагаем другое время", "cancelled": "Запись отменена", "reminder": "Напоминаем о визите", "moved": "Ваша запись перенесена на новое время",
-   "declined": "Новое время не принято, запись осталась на прежнем", "expired": "Заявка не подтверждена вовремя и закрыта"}}
+  "texts": dict(zip(["welcome", "pending", "confirmed", "rejected", "proposed", "cancelled", "reminder", "moved", "declined", "expired"], _t))}
 
 async def cfg():
     c = json.loads(await db.fetchval("select data from settings"))
@@ -36,8 +77,8 @@ async def cfg():
 def kb(*rows):
     return KB(inline_keyboard=[[Btn(text=t, callback_data=d) for t, d in r] for r in rows])
 
-def app_kb():
-    return KB(inline_keyboard=[[Btn(text="Открыть", web_app=WebAppInfo(url=URL))]])
+def app_kb(lang=None):
+    return KB(inline_keyboard=[[Btn(text=tr("Открыть", lang or BIZ_LANG), web_app=WebAppInfo(url=URL))]])
 
 async def send(chat, text, markup=None):
     if chat:
@@ -49,10 +90,10 @@ async def notify(b, event, to_admin=False):
     text = f"{c['texts'].get(event, event)}\n{b['starts'].astimezone(ZoneInfo(c['tz'])):%d.%m %H:%M}\n{b['title']}, {b['price']} {c['currency']}"
     i = b["id"]
     if to_admin:
-        m = kb([("Подтвердить", f"confirm:{i}"), ("Отклонить", f"reject:{i}")]) if b["status"] == "pending" else None
+        m = kb([(tr("Подтвердить", BIZ_LANG), f"confirm:{i}"), (tr("Отклонить", BIZ_LANG), f"reject:{i}")]) if b["status"] == "pending" else None
         await send(ADMIN, f"{b['name']}: {text}", m or app_kb())  # другое время — в приложении
     else:
-        m = kb([("Принять", f"accept:{i}"), ("Отказаться", f"decline:{i}")]) if b["status"] == "proposed" else None
+        m = kb([(tr("Принять", BIZ_LANG), f"accept:{i}"), (tr("Отказаться", BIZ_LANG), f"decline:{i}")]) if b["status"] == "proposed" else None
         await send(b["client_id"], text, m)
 
 async def slots(con, day, minutes, skip=0):
@@ -150,10 +191,10 @@ async def api(req):
             title, price, m = await pick(con, p["ids"]); s = datetime.fromisoformat(p["start"])
             await free(con, s, m)
             b = await con.fetchrow("insert into bookings(client_id,name,username,title,price,starts,ends,status) values($1,$2,$3,$4,$5,$6,$7,$8) returning *",
-                None if name else uid, name or u.get("first_name", "Клиент"), None if name else u.get("username"), title, price, s, s + timedelta(minutes=m), "confirmed" if name else "pending")
+                None if name else uid, name or u.get("first_name", tr("Клиент", BIZ_LANG)), None if name else u.get("username"), title, price, s, s + timedelta(minutes=m), "confirmed" if name else "pending")
             if name: await no_instant_reminder(con, b["id"])
         if not name:
-            await notify(b, "pending"); await notify(b, "Новая заявка", True)
+            await notify(b, "pending"); await notify(b, tr("Новая заявка", BIZ_LANG), True)
         return reply({})
     if op == "act":
         await act(uid, int(p["id"]), p["action"], p.get("start")); return reply({})
@@ -190,8 +231,10 @@ async def api(req):
 @web.middleware
 async def errors(req, handler):
     try: return await handler(req)
-    except web.HTTPException: raise
-    except (KeyError, ValueError, TypeError, asyncpg.DataError, asyncpg.IntegrityConstraintViolationError): return web.Response(status=400, text="Проверьте введённые данные")
+    except web.HTTPException as e:
+        if e.text and e.status >= 400: raise type(e)(text=tr(e.text, req_lang(req)))
+        raise
+    except (KeyError, ValueError, TypeError, asyncpg.DataError, asyncpg.IntegrityConstraintViolationError): return web.Response(status=400, text=tr("Проверьте введённые данные", req_lang(req)))
 
 @dp.message(CommandStart())
 async def start(m):
@@ -200,17 +243,17 @@ async def start(m):
         await db.execute("insert into owner(tg) values($1) on conflict do nothing", m.from_user.id)
         ADMIN = await db.fetchval("select tg from owner")
         if ADMIN == m.from_user.id:
-            await m.answer("Вы владелец бота. Откройте приложение, добавьте услуги и часы работы.", reply_markup=app_kb())
+            await m.answer(tr("Вы владелец бота. Откройте приложение, добавьте услуги и часы работы.", lang_of(m.from_user.language_code)), reply_markup=app_kb(lang_of(m.from_user.language_code)))
             return
-    await m.answer((await cfg())["texts"]["welcome"], reply_markup=app_kb())
+    await m.answer((await cfg())["texts"]["welcome"], reply_markup=app_kb(lang_of(m.from_user.language_code)))
 
 @dp.callback_query(F.data.contains(":"))
 async def button(q):
     action, i = q.data.split(":")
     try:
-        await act(q.from_user.id, int(i), action); await q.answer("Готово")
+        await act(q.from_user.id, int(i), action); await q.answer(tr("Готово", lang_of(q.from_user.language_code)))
         await q.message.edit_reply_markup(reply_markup=None)
-    except web.HTTPException as e: await q.answer(e.text, show_alert=True)
+    except web.HTTPException as e: await q.answer(tr(e.text, lang_of(q.from_user.language_code)), show_alert=True)
 
 async def reminders():
     while True:
@@ -228,7 +271,7 @@ async def reminders():
 async def main():
     global db, ADMIN
     logging.basicConfig(level=logging.INFO)
-    need("DATABASE_URL")
+    required("DATABASE_URL")
     app = web.Application(middlewares=[errors])
     app.router.add_post("/api/{op}", api)
     app.router.add_get("/", lambda r: web.FileResponse("index.html"))
@@ -237,7 +280,7 @@ async def main():
     runner = web.AppRunner(app); await runner.setup()
     await web.TCPSite(runner, "0.0.0.0", int(os.getenv("PORT", 8080))).start()  # port first: health checks pass early
     logging.info("Listening on port %s, public URL %s", os.getenv("PORT", 8080), URL)
-    db = await asyncpg.create_pool(os.environ["DATABASE_URL"])
+    db = await asyncpg.create_pool(os.environ["DATABASE_URL"], min_size=1, max_size=3)
     await db.execute(open("schema.sql").read())
     await db.execute("insert into settings(data) values($1) on conflict do nothing", json.dumps(DEFAULT))
     ADMIN = ADMIN or await db.fetchval("select tg from owner") or 0

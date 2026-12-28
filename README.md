@@ -2,7 +2,7 @@
 
 [![Deploy on CMO Studio](https://studio.cmopartners.co/deploy-button.svg)](https://studio.cmopartners.co/deploy?repo=https%3A%2F%2Fgithub.com%2FNikitakomendant%2Fsmallbusinessregisterbot)
 
-Online booking for any service business: a Telegram bot with a Mini App. The interface is in Russian.
+Online booking for any service business: a Telegram bot with a Mini App. The interface speaks Ukrainian, English and Russian, based on each user's Telegram language.
 
 - Clients pick services and a free slot, reschedule, cancel and get reminders.
 - The owner confirms requests, manages the calendar, services, hours and clients, and sees revenue.
@@ -11,12 +11,14 @@ Online booking for any service business: a Telegram bot with a Mini App. The int
 
 ## Variables
 - `BOT_TOKEN` (required): token from @BotFather.
-- `PUBLIC_URL` (optional): your own HTTPS address.
+- `ADMIN_ID` (recommended): your Telegram numeric id. Only this account becomes the owner.
+- `PUBLIC_URL` (optional): your own HTTPS address. Empty: the project's address.
+- `LANGUAGE` (optional): `uk` (default), `en` or `ru`. Language of default texts and owner notifications.
 
 ## Setup (5 minutes)
 1. Create a bot with @BotFather.
 2. Click Deploy and set `BOT_TOKEN`.
-3. Send `/start` to the bot **right away**: the first account to do it becomes the owner.
+3. Set `ADMIN_ID` to your Telegram id (ask @userinfobot) so that only you become the owner, then send `/start` to the bot.
 4. Open the app, add services and set your hours.
 
 ## Run elsewhere
