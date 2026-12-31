@@ -16,7 +16,7 @@
     },
     {
       "name": "ADMIN_ID",
-      "description": "Your Telegram numeric id. Only this account becomes the owner. Get it from @userinfobot.",
+      "description": "Required. Your Telegram numeric id, digits only. Only this account is the owner. Get it from @userinfobot.",
       "secret": false
     },
     {
@@ -50,9 +50,9 @@
     ],
     "limitations": "One owner and one business per deployment. The app speaks Ukrainian, English and Russian, based on each user's Telegram language.",
     "after_deploy": [
-      "Put your Telegram id into ADMIN_ID (get it from @userinfobot): only that account becomes the owner.",
+      "Set ADMIN_ID to your Telegram id (get it from @userinfobot). The app will not start without it.",
       "Send /start to your bot, open the app, add your services and working hours.",
-      "Share the bot link with your clients."
+      "Share the bot link with your clients. In a normal browser the app shows a link to open the bot in Telegram."
     ]
   },
   "i18n": {
@@ -62,7 +62,7 @@
       "env": {
         "BOT_TOKEN": "Токен бота від @BotFather.",
         "PUBLIC_URL": "Необов'язково. Ваша власна HTTPS-адреса.",
-        "ADMIN_ID": "Ваш числовий Telegram id. Лише цей акаунт стане власником. Дізнайтесь у @userinfobot.",
+        "ADMIN_ID": "Обов'язково. Ваш числовий Telegram id, лише цифри. Лише цей акаунт є власником. Дізнайтесь у @userinfobot.",
         "LANGUAGE": "Необов'язково. Мова типових текстів і сповіщень власнику: uk, en або ru. Типово uk. Кожен клієнт бачить застосунок своєю мовою Telegram."
       }
     }

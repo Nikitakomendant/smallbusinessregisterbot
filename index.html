@@ -63,5 +63,8 @@ async function act(id,action){await api('act',{id,action});load()}
 async function save(op,p){await api(op,p);load()}
 function srv(i,del){save('service',{id:i,delete:del,title:$('#t'+i).value,price:+$('#p'+i).value,minutes:+$('#m'+i).value})}
 function saveSet(){const v=k=>$('#'+k).value;save('settings',{...Object.fromEntries(['name','description','logo','accent','currency','tz'].map(k=>[k,v(k)])),step:+v('step'),remind_hours:+v('remind_hours'),remind_on:$('#ron').checked,hours:Object.fromEntries([...Array(7)].map((_,i)=>[i,v('h'+i).split(',').filter(x=>x.trim()).map(r=>r.trim().split('-'))])),texts:Object.fromEntries(Object.keys(S.cfg.texts).map(k=>[k,v('x'+k)]))})}
-load();
+Object.assign(D,{'Откройте в Telegram':{uk:'Відкрийте в Telegram',en:'Open in Telegram'},'Это приложение работает только внутри Telegram.':{uk:'Цей застосунок працює лише всередині Telegram.',en:'This app only works inside Telegram.'}});
+async function outside(){let u='';try{u=(await(await fetch('/bot')).json()).username}catch{}
+document.body.innerHTML=`<h2>${t('Откройте в Telegram')}</h2><p>${t('Это приложение работает только внутри Telegram.')}</p>${u?`<p><a href="https://t.me/${e(u)}">@${e(u)}</a></p>`:''}`}
+tg.initData?load():outside();
 </script></body></html>

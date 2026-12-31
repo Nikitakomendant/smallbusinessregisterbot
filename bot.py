@@ -16,11 +16,16 @@ def required(name):
     return v
 
 _host = os.getenv("WEBSITE_HOSTNAME")
-TOKEN, ADMIN = required("BOT_TOKEN"), int(os.getenv("ADMIN_ID") or 0)
+TOKEN = required("BOT_TOKEN")
+_admin = (os.getenv("ADMIN_ID") or "").strip()
+if not _admin.isdigit():
+    raise SystemExit("ADMIN_ID is empty or not a number. Set it to your numeric Telegram id (digits only, e.g. 123456789). Get it from @userinfobot, then redeploy.")
+ADMIN = int(_admin)
 URL = ((os.getenv("PUBLIC_URL") or os.getenv("STUDIO_URL") or (f"https://{_host}" if _host else "")).strip() or required("PUBLIC_URL")).rstrip("/")
 SECRET = hashlib.sha256(TOKEN.encode()).hexdigest()
 bot, dp, db = Bot(TOKEN), Dispatcher(), None
 BUSY = ("pending", "confirmed", "proposed")
+BOT_USERNAME = ""
 LANGS = ("uk", "en", "ru")
 BIZ_LANG = (os.getenv("LANGUAGE") or "uk").strip().lower()[:2]
 BIZ_LANG = BIZ_LANG if BIZ_LANG in LANGS else "uk"
@@ -69,8 +74,8 @@ DEFAULT = {"name": _n, "description": _d, "logo": "", "accent": "#2f6f5e", "curr
   "hours": {str(d): ([["10:00", "14:00"], ["15:00", "19:00"]] if d < 5 else []) for d in range(7)},
   "texts": dict(zip(["welcome", "pending", "confirmed", "rejected", "proposed", "cancelled", "reminder", "moved", "declined", "expired"], _t))}
 
-async def cfg():
-    c = json.loads(await db.fetchval("select data from settings"))
+async def cfg(con=None):
+    c = json.loads(await (con or db).fetchval("select data from settings"))
     c["texts"] = {**DEFAULT["texts"], **c["texts"]}
     return c
 
@@ -97,7 +102,7 @@ async def notify(b, event, to_admin=False):
         await send(b["client_id"], text, m)
 
 async def slots(con, day, minutes, skip=0):
-    c = await cfg(); tz = ZoneInfo(c["tz"]); out = []
+    c = await cfg(con); tz = ZoneInfo(c["tz"]); out = []
     for a, z in c["hours"].get(str(day.weekday()), []):
         t, end = (datetime.combine(day, datetime.strptime(x, "%H:%M").time(), tz) for x in (a, z))
         while t + timedelta(minutes=minutes) <= end:
@@ -118,11 +123,11 @@ async def pick(con, ids):
     return ", ".join(r["title"] for r in rows), sum(r["price"] for r in rows), sum(r["minutes"] for r in rows)
 
 async def free(con, start, minutes, skip=0):
-    day = start.astimezone(ZoneInfo((await cfg())["tz"])).date()
+    day = start.astimezone(ZoneInfo((await cfg(con))["tz"])).date()
     need(start in map(datetime.fromisoformat, await slots(con, day, minutes, skip)), "Это время уже занято")
 
 async def no_instant_reminder(con, i):
-    h = float((await cfg())["remind_hours"])
+    h = float((await cfg(con))["remind_hours"])
     await con.execute("update bookings set reminded = starts < now()+$2 where id=$1", i, timedelta(hours=h))
 
 async def act(uid, i, action, start=None):
@@ -238,14 +243,11 @@ async def errors(req, handler):
 
 @dp.message(CommandStart())
 async def start(m):
-    global ADMIN
-    if not ADMIN and m.chat.type == "private":  # первый /start становится владельцем
-        await db.execute("insert into owner(tg) values($1) on conflict do nothing", m.from_user.id)
-        ADMIN = await db.fetchval("select tg from owner")
-        if ADMIN == m.from_user.id:
-            await m.answer(tr("Вы владелец бота. Откройте приложение, добавьте услуги и часы работы.", lang_of(m.from_user.language_code)), reply_markup=app_kb(lang_of(m.from_user.language_code)))
-            return
-    await m.answer((await cfg())["texts"]["welcome"], reply_markup=app_kb(lang_of(m.from_user.language_code)))
+    lang = lang_of(m.from_user.language_code)
+    if m.from_user.id == ADMIN and m.chat.type == "private":
+        await m.answer(tr("Вы владелец бота. Откройте приложение, добавьте услуги и часы работы.", lang), reply_markup=app_kb(lang))
+        return
+    await m.answer((await cfg())["texts"]["welcome"], reply_markup=app_kb(lang))
 
 @dp.callback_query(F.data.contains(":"))
 async def button(q):
@@ -269,21 +271,23 @@ async def reminders():
         await asyncio.sleep(60)
 
 async def main():
-    global db, ADMIN
+    global db, BOT_USERNAME
     logging.basicConfig(level=logging.INFO)
     required("DATABASE_URL")
     app = web.Application(middlewares=[errors])
     app.router.add_post("/api/{op}", api)
     app.router.add_get("/", lambda r: web.FileResponse("index.html"))
     app.router.add_get("/health", lambda r: web.Response(text="ok"))
+    app.router.add_get("/bot", lambda r: web.json_response({"username": BOT_USERNAME}))
     SimpleRequestHandler(dp, bot, secret_token=SECRET).register(app, path="/tg")
     runner = web.AppRunner(app); await runner.setup()
     await web.TCPSite(runner, "0.0.0.0", int(os.getenv("PORT", 8080))).start()  # port first: health checks pass early
+    try: BOT_USERNAME = (await bot.get_me()).username or ""
+    except Exception: logging.exception("get_me failed")
     logging.info("Listening on port %s, public URL %s", os.getenv("PORT", 8080), URL)
     db = await asyncpg.create_pool(os.environ["DATABASE_URL"], min_size=1, max_size=3)
     await db.execute(open("schema.sql").read())
     await db.execute("insert into settings(data) values($1) on conflict do nothing", json.dumps(DEFAULT))
-    ADMIN = ADMIN or await db.fetchval("select tg from owner") or 0
     task = asyncio.create_task(reminders())
     try:
         await bot.set_webhook(f"{URL}/tg", secret_token=SECRET)
